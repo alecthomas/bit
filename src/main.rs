@@ -21,6 +21,7 @@ use bit::providers::protobuf::protoc::ProtocProvider;
 use bit::providers::rust::RustProvider;
 use bit::state;
 use bit::value::Map;
+use bit::value::StructField;
 
 #[derive(Parser)]
 #[command(
@@ -1190,8 +1191,17 @@ fn print_info(quiet: bool) {
 }
 
 enum SchemaEntry {
-    Resource { name: String, schema: ResourceSchema },
-    Function { name: String, signature: FuncSignature },
+    /// `shared` holds the fields every target accepts that the resource
+    /// does not declare itself. Output marks them, after the resource's own.
+    Resource {
+        name: String,
+        schema: ResourceSchema,
+        shared: Vec<(String, StructField)>,
+    },
+    Function {
+        name: String,
+        signature: FuncSignature,
+    },
     Builtin(FuncSignature),
 }
 
@@ -1233,9 +1243,11 @@ fn collect_schema_entries(
             } else {
                 format!("{provider_name}.{}", res.name())
             };
+            let schema = res.schema();
             entries.push(SchemaEntry::Resource {
                 name: display,
-                schema: res.schema(),
+                shared: shared_fields(&schema, |_| true),
+                schema,
             });
         }
         for function in registry.provider_functions(provider_name) {
@@ -1263,9 +1275,12 @@ fn collect_schema_entries(
         {
             continue;
         }
+        // A module instance takes only its params and dependency lists.
+        let dependency_field = |name: &str| name == bit::dag::DEPENDS_ON_FIELD || name == bit::dag::AFTER_FIELD;
         entries.push(SchemaEntry::Resource {
             name: display_name.clone(),
             schema: schema.clone(),
+            shared: shared_fields(schema, dependency_field),
         });
     }
 
@@ -1277,6 +1292,22 @@ fn collect_schema_entries(
     }
 
     entries
+}
+
+/// The engine fields that `accepts` admits and the resource doesn't declare.
+///
+/// A resource's own field of the same name wins, since the loader checks
+/// against that one.
+fn shared_fields(schema: &ResourceSchema, accepts: impl Fn(&str) -> bool) -> Vec<(String, StructField)> {
+    bit::dag::engine_fields()
+        .fields
+        .into_iter()
+        .filter(|(name, _)| accepts(name) && schema.inputs.field(name).is_none())
+        .map(|(name, field)| {
+            let typ = bit::value::Type::Optional(Box::new(field.typ.clone()));
+            (name, StructField { typ, ..field })
+        })
+        .collect()
 }
 
 fn print_schema(
@@ -1298,7 +1329,7 @@ fn print_schema(
             println!();
         }
         match entry {
-            SchemaEntry::Resource { name, schema } => print_resource_schema(name, schema),
+            SchemaEntry::Resource { name, schema, shared } => print_resource_schema(name, schema, shared),
             SchemaEntry::Function { name, signature } => print_function_schema(name, signature),
             SchemaEntry::Builtin(signature) => print_builtin_schema(signature),
         }
@@ -1326,10 +1357,18 @@ fn render_schema_json(entries: &[SchemaEntry]) -> String {
     }
 
     #[derive(serde::Serialize)]
+    struct SharedField<'a> {
+        name: &'a str,
+        #[serde(flatten)]
+        field: &'a StructField,
+        shared: bool,
+    }
+
+    #[derive(serde::Serialize)]
     struct FunctionParam<'a> {
         name: &'a str,
         #[serde(flatten)]
-        field: &'a bit::value::StructField,
+        field: &'a StructField,
     }
 
     #[derive(serde::Serialize)]
@@ -1363,13 +1402,22 @@ fn render_schema_json(entries: &[SchemaEntry]) -> String {
     let mut sections: std::collections::BTreeMap<&str, SchemaSection> = std::collections::BTreeMap::new();
     for entry in entries {
         match entry {
-            SchemaEntry::Resource { name, schema } => {
+            SchemaEntry::Resource { name, schema, shared } => {
                 let section = name.split('.').next().unwrap_or(name);
-                sections
-                    .entry(section)
-                    .or_default()
-                    .resources
-                    .push(serde_json::to_value(ResourceEntry { name, schema }).expect("JSON serialization failed"));
+                let mut resource =
+                    serde_json::to_value(ResourceEntry { name, schema }).expect("JSON serialization failed");
+                let fields = resource["inputs"]["fields"]
+                    .as_array_mut()
+                    .expect("resource inputs serialize fields as an array");
+                fields.extend(shared.iter().map(|(name, field)| {
+                    serde_json::to_value(SharedField {
+                        name,
+                        field,
+                        shared: true,
+                    })
+                    .expect("JSON serialization failed")
+                }));
+                sections.entry(section).or_default().resources.push(resource);
             }
             SchemaEntry::Function { name, signature } => {
                 let section = name.split('.').next().unwrap_or(name);
@@ -1414,7 +1462,7 @@ fn render_schema_json(entries: &[SchemaEntry]) -> String {
     serde_json::to_string_pretty(&sections).expect("JSON serialization failed")
 }
 
-fn print_resource_schema(name: &str, schema: &bit::provider::ResourceSchema) {
+fn print_resource_schema(name: &str, schema: &ResourceSchema, shared: &[(String, StructField)]) {
     use bit::provider::ResourceKind;
 
     let kind_label = match schema.kind {
@@ -1425,26 +1473,13 @@ fn print_resource_schema(name: &str, schema: &bit::provider::ResourceSchema) {
     let desc = schema.inputs.description.as_deref().unwrap_or("");
     println!("{} ({}) — {}", name.bold(), kind_label.dim(), desc);
 
-    if !schema.inputs.fields.is_empty() {
+    if !schema.inputs.fields.is_empty() || !shared.is_empty() {
         println!("  {}:", "Inputs".bold());
         for (field_name, f) in &schema.inputs.fields {
-            let def = f
-                .default
-                .as_ref()
-                .map(|v| format!(" = {}", v.to_literal()))
-                .unwrap_or_default();
-            match &f.description {
-                Some(desc) => println!(
-                    "    {} ({}{}) — {}",
-                    field_name,
-                    f.typ.to_string().dim(),
-                    def.dim(),
-                    desc.dim()
-                ),
-                None => {
-                    println!("    {} ({}{})", field_name, f.typ.to_string().dim(), def.dim())
-                }
-            }
+            println!("    {}", format_input_field(field_name, f, false));
+        }
+        for (field_name, f) in shared {
+            println!("    {}", format_input_field(field_name, f, true));
         }
     }
 
@@ -1453,11 +1488,29 @@ fn print_resource_schema(name: &str, schema: &bit::provider::ResourceSchema) {
         for (field_name, f) in &schema.outputs.fields {
             match &f.description {
                 Some(desc) => {
-                    println!("    {} ({}) — {}", field_name, f.typ.to_string().dim(), desc.dim())
+                    println!("    {} ({}) — {}", field_name, f.typ.to_string().cyan(), desc.dim())
                 }
-                None => println!("    {} ({})", field_name, f.typ.to_string().dim()),
+                None => println!("    {} ({})", field_name, f.typ.to_string().cyan()),
             }
         }
+    }
+}
+
+fn format_input_field(name: &str, f: &StructField, shared: bool) -> String {
+    let def = f
+        .default
+        .as_ref()
+        .map(|v| format!(" = {}", v.to_literal()))
+        .unwrap_or_default();
+    let shared = if shared {
+        format!(", {}", "shared".magenta())
+    } else {
+        String::new()
+    };
+    let line = format!("{name} ({}{}{shared})", f.typ.to_string().cyan(), def.dim());
+    match &f.description {
+        Some(desc) => format!("{line} — {}", desc.dim()),
+        None => line,
     }
 }
 

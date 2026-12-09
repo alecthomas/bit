@@ -10,33 +10,72 @@ use crate::ast::{Expr, Field, Group, Phase, StringPart, Target};
 use crate::expr::{self, EvalError, Scope};
 use crate::invocation::Invocation;
 use crate::provider::DynResource;
-use crate::value::{Type, Value};
+use crate::value::{StructField, StructType, Type, Value};
 
-/// Content-coupled dependencies of a target.
+// Target fields the engine reads itself. [`engine_fields`] documents them.
 pub const DEPENDS_ON_FIELD: &str = "depends_on";
-/// Ordering-only dependencies of a target.
 pub const AFTER_FIELD: &str = "after";
-/// Maximum number of a target's matrix slices that may run at once.
 pub const CONCURRENCY_FIELD: &str = "concurrency";
-/// Outputs the shared cache must not store.
 pub const UNCACHED_FIELD: &str = "uncached";
-/// The directory a target's command runs in, which its relative paths are
-/// relative to. See [`crate::provider::Target`].
+/// See [`crate::provider::Target`].
 pub const DIR_FIELD: &str = "dir";
-/// Environment variables set for the processes a target runs. See
-/// [`crate::provider::Target`].
+/// See [`crate::provider::Target`].
 pub const ENV_FIELD: &str = "env";
 
-/// Target fields the engine reads itself. They are valid on every resource
-/// target even though no resource schema declares them.
-pub const ENGINE_FIELDS: [&str; 6] = [
-    DEPENDS_ON_FIELD,
-    AFTER_FIELD,
-    CONCURRENCY_FIELD,
-    UNCACHED_FIELD,
-    DIR_FIELD,
-    ENV_FIELD,
-];
+/// Optional fields valid on every resource target, read by the engine itself.
+///
+/// The loader checks against these types and `bit --schema` prints these
+/// descriptions, so this is the single source for both.
+pub fn engine_fields() -> StructType {
+    let strings = || Type::List(Box::new(Type::String));
+    let targets = || Type::List(Box::new(Type::TargetRef));
+    let field = |name: &str, typ, description: &str| {
+        (
+            name.to_owned(),
+            StructField {
+                typ,
+                default: None,
+                description: Some(description.to_owned()),
+            },
+        )
+    };
+    StructType {
+        description: None,
+        fields: vec![
+            field(
+                DEPENDS_ON_FIELD,
+                targets(),
+                "Content-coupled dependencies: they run first, and a change to one reruns this target",
+            ),
+            field(
+                AFTER_FIELD,
+                targets(),
+                "Ordering-only dependencies: they run first, but a change to one does not rerun this target",
+            ),
+            field(
+                CONCURRENCY_FIELD,
+                Type::Number,
+                "Maximum number of this target's matrix slices that run at once",
+            ),
+            field(
+                UNCACHED_FIELD,
+                Type::Union(vec![Type::String, strings()]),
+                "Outputs to keep out of the shared build cache",
+            ),
+            field(
+                DIR_FIELD,
+                Type::String,
+                "Directory the target's commands run in, relative to the project root (defaults to the project root). \
+                 Relative paths in the target's other fields are relative to it",
+            ),
+            field(
+                ENV_FIELD,
+                Type::Map(Box::new(Type::String)),
+                "Environment variables set for every command the target runs. Changing one reruns the target",
+            ),
+        ],
+    }
+}
 
 /// The type of edge between two targets.
 #[derive(Debug, Clone, Copy, PartialEq)]

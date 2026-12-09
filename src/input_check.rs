@@ -12,7 +12,7 @@
 use std::collections::HashMap;
 
 use crate::ast::{Expr, Field, StringPart};
-use crate::dag::{CONCURRENCY_FIELD, DIR_FIELD, Dag, ENGINE_FIELDS, ENV_FIELD, UNCACHED_FIELD};
+use crate::dag::{AFTER_FIELD, DEPENDS_ON_FIELD, Dag, engine_fields};
 use crate::expr::{self, Scope, SymbolKind};
 use crate::loader::LoadError;
 use crate::value::{Map, StructType, Type, parse_duration_literal};
@@ -94,18 +94,6 @@ pub fn check_values(inputs: &Map, schema: &StructType) -> Result<(), InputError>
     checker.check_target(&fields, schema)
 }
 
-/// The type the engine expects of one of its own fields.
-fn engine_field_type(name: &str) -> Type {
-    match name {
-        CONCURRENCY_FIELD => Type::Number,
-        UNCACHED_FIELD => Type::Union(vec![Type::String, Type::List(Box::new(Type::String))]),
-        DIR_FIELD => Type::String,
-        ENV_FIELD => Type::Map(Box::new(Type::String)),
-        // The loader resolves, and so checks, dependency lists itself.
-        _ => Type::Any,
-    }
-}
-
 struct Checker<'a> {
     /// Params and let bindings, which are known at load time.
     scope: &'a Scope,
@@ -117,29 +105,35 @@ struct Checker<'a> {
 impl Checker<'_> {
     fn check_target(&self, fields: &[Field], schema: &StructType) -> Result<(), InputError> {
         let entries: Vec<_> = fields.iter().map(|field| (field.name.as_str(), &field.value)).collect();
-        self.check_struct(&entries, schema, "", &ENGINE_FIELDS)
+        self.check_struct(&entries, schema, "", Some(&engine_fields()))
     }
 
-    /// Check map entries against a struct type. `extra` names fields that
+    /// Check map entries against a struct type. `extra` holds fields that
     /// are valid in addition to the struct's own.
     fn check_struct(
         &self,
         entries: &[(&str, &Expr)],
         st: &StructType,
         path: &str,
-        extra: &[&str],
+        extra: Option<&StructType>,
     ) -> Result<(), InputError> {
         for (name, value) in entries {
             let field_path = join(path, name);
-            let expected = match st.field(name) {
-                Some(field) => field.typ.clone(),
-                None if extra.contains(name) => engine_field_type(name),
-                None => {
+            let expected = match (st.field(name), extra.and_then(|extra| extra.field(name))) {
+                (Some(field), _) => field.typ.clone(),
+                // The loader resolves, and so checks, dependency lists itself.
+                (None, Some(_)) if *name == DEPENDS_ON_FIELD || *name == AFTER_FIELD => Type::Any,
+                (None, Some(field)) => field.typ.clone(),
+                (None, None) => {
                     let valid: Vec<String> = st
                         .fields
                         .iter()
                         .map(|(name, _)| name.clone())
-                        .chain(extra.iter().map(|name| (*name).to_owned()))
+                        .chain(
+                            extra
+                                .into_iter()
+                                .flat_map(|extra| extra.fields.iter().map(|(name, _)| name.clone())),
+                        )
                         .collect();
                     return Err(InputError::UnknownField {
                         suggestion: closest_name(name, &valid).map(str::to_owned),
@@ -207,7 +201,7 @@ impl Checker<'_> {
                         .iter()
                         .map(|entry| (entry.name.as_str(), &entry.value))
                         .collect();
-                    self.check_struct(&entries, st, path, &[])
+                    self.check_struct(&entries, st, path, None)
                 }
                 Type::Map(inner) => entries
                     .iter()

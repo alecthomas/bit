@@ -208,7 +208,7 @@ release(name : string) = exec {
 Arguments are configuration-time expressions in the caller's scope. Repeating
 a call with equal bound values refers to the same graph node.
 
-Special fields:
+Shared fields are valid on every target. [Providers](#providers) and `bit --schema` list them with each resource's inputs, marked shared:
 
 - `depends_on = [target, ...]` — content-coupled dependency (changes propagate)
 - `after = [target, ...]` — ordering-only dependency
@@ -645,9 +645,15 @@ variable is an error. `tojson` quotes a value for YAML or JSON.
 
 ```bit
 target = buf.generate {
-  input = string?     # Buf input, relative to `dir` (defaults to the workspace in `dir`)
-  template = string?  # Generation template path relative to `dir`, or inline YAML or JSON (defaults to "buf.gen.yaml")
-  flags = [string]?   # Extra flags passed to buf generate. A config file `--config` names is tracked as an input.
+  input = string?                  # Buf input, relative to `dir` (defaults to the workspace in `dir`)
+  template = string?               # Generation template path relative to `dir`, or inline YAML or JSON (defaults to "buf.gen.yaml")
+  flags = [string]?                # Extra flags passed to buf generate. A config file `--config` names is tracked as an input.
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -661,8 +667,14 @@ target = buf.generate {
 
 ```bit
 target = buf.lint {
-  input = string?    # Buf input, relative to `dir` (defaults to the workspace in `dir`)
-  flags = [string]?  # Extra flags passed to buf lint. A config file `--config` names is tracked as an input.
+  input = string?                  # Buf input, relative to `dir` (defaults to the workspace in `dir`)
+  flags = [string]?                # Extra flags passed to buf lint. A config file `--config` names is tracked as an input.
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -676,8 +688,14 @@ target = buf.lint {
 
 ```bit
 target = buf.format {
-  input = string?    # Buf input, relative to `dir` (defaults to the workspace in `dir`)
-  flags = [string]?  # Extra flags passed to buf format. A config file `--config` names is tracked as an input.
+  input = string?                  # Buf input, relative to `dir` (defaults to the workspace in `dir`)
+  flags = [string]?                # Extra flags passed to buf format. A config file `--config` names is tracked as an input.
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -685,8 +703,14 @@ target = buf.format {
 
 ```bit
 target = buf.format-check {
-  input = string?    # Buf input, relative to `dir` (defaults to the workspace in `dir`)
-  flags = [string]?  # Extra flags passed to buf format. A config file `--config` names is tracked as an input.
+  input = string?                  # Buf input, relative to `dir` (defaults to the workspace in `dir`)
+  flags = [string]?                # Extra flags passed to buf format. A config file `--config` names is tracked as an input.
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -700,9 +724,15 @@ target = buf.format-check {
 
 ```bit
 target = buf.breaking {
-  input = string?    # Buf input, relative to `dir` (defaults to the workspace in `dir`)
-  against = string   # Baseline input to compare against (e.g. ".git#branch=main")
-  flags = [string]?  # Extra flags passed to buf breaking. A config file `--config` names is tracked as an input.
+  input = string?                  # Buf input, relative to `dir` (defaults to the workspace in `dir`)
+  against = string                 # Baseline input to compare against (e.g. ".git#branch=main")
+  flags = [string]?                # Extra flags passed to buf breaking. A config file `--config` names is tracked as an input.
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -724,6 +754,12 @@ target = docker.image {
   build_args = {string = string}?      # Docker build arguments
   build_contexts = {string = string}?  # Named build contexts, each passed as `--build-context name=source`. Local paths are relative to `dir`. Only files used by `COPY --from=name` or `FROM name` are inputs, so a `RUN --mount` cache never triggers builds.
   platform = (string | [string])?      # Target platform(s)
+  depends_on = [target]?               # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                    # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?                # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?      # (shared) Outputs to keep out of the shared build cache
+  dir = string?                        # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?             # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -738,8 +774,14 @@ target = docker.image {
 
 ```bit
 target = docker.push {
-  image = string  # Source image reference (e.g. from a docker.image target's ref)
-  tag = string    # Destination tag including registry (e.g. "localhost:5000/app:abc123")
+  image = string                   # Source image reference (e.g. from a docker.image target's ref)
+  tag = string                     # Destination tag including registry (e.g. "localhost:5000/app:abc123")
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -765,6 +807,12 @@ target = docker.container {
   working_dir = string?                 # Working directory
   healthcheck = (string | {test = string, interval = duration?, timeout = duration?, retries = number?, start_period = duration?})?  # Health check command or config
   extra_hosts = {string = string}?      # Extra /etc/hosts entries (hostname → address). On Linux, `host.docker.internal: host-gateway` is auto-added if not present.
+  depends_on = [target]?                # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                     # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?                 # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?       # (shared) Outputs to keep out of the shared build cache
+  dir = string?                         # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?              # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -779,8 +827,14 @@ target = docker.container {
 
 ```bit
 target = docker.network {
-  name = string     # Network name (must be unique per daemon)
-  driver = string?  # Network driver (bridge, host, overlay, ...). Defaults to `bridge`.
+  name = string                    # Network name (must be unique per daemon)
+  driver = string?                 # Network driver (bridge, host, overlay, ...). Defaults to `bridge`.
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -804,6 +858,12 @@ target = docker.network_attach {
   ip6 = string?                     # IPv6 address (`--ip6`)
   links = [string]?                 # Links to other containers, in `name:alias` form (`--link`)
   link_local_ips = [string]?        # Link-local addresses for the container (`--link-local-ip`)
+  depends_on = [target]?            # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                 # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?             # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?   # (shared) Outputs to keep out of the shared build cache
+  dir = string?                     # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?          # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -820,12 +880,18 @@ target = docker.network_attach {
 
 ```bit
 target = exec {
-  command = string                # Shell command, run with `bash -eo pipefail`. `BIT_CHANGED_FILES` lists the inputs changed since the last success, one absolute path per line, and is unset on a full run
-  outputs = (string | [string])?  # Output file or list of output files, relative to `dir`. They are stored in the shared cache, unless `resolve` or `values` is set
-  inputs = [string]?              # Input file glob patterns, relative to `dir`. A directory names every file beneath it
-  clean = string?                 # Shell command to run on `bit --clean` (replaces the default removal of outputs)
-  resolve = string?               # Shell command whose stdout is captured as state. Used to detect whether the resource exists and whether it has drifted.
-  values = string?                # Shell command whose stdout is parsed as a JSON object. Each key becomes a target output.
+  command = string                 # Shell command, run with `bash -eo pipefail`. `BIT_CHANGED_FILES` lists the inputs changed since the last success, one absolute path per line, and is unset on a full run
+  outputs = (string | [string])?   # Output file or list of output files, relative to `dir`. They are stored in the shared cache, unless `resolve` or `values` is set
+  inputs = [string]?               # Input file glob patterns, relative to `dir`. A directory names every file beneath it
+  clean = string?                  # Shell command to run on `bit --clean` (replaces the default removal of outputs)
+  resolve = string?                # Shell command whose stdout is captured as state. Used to detect whether the resource exists and whether it has drifted.
+  values = string?                 # Shell command whose stdout is parsed as a JSON object. Each key becomes a target output.
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -846,6 +912,12 @@ target = exec.test {
   clean = string?                       # Shell command to run on `bit --clean`
   results = string?                     # jq filter mapping the command's JSON stdout to test results. Each JSON document or JSONL line is one filter input; other stdout lines are logs. Each filter output is `{suite?, name?, event?, status?, duration?, output?}`, about a test if it has a `name` and otherwise about its suite. `event` is `start` or `end`, and `status` (`pass`, `fail`, or `skip`) also ends the test or suite. `duration` is in seconds; without it, the time since `start` is used. A suite is summarized when it ends, or when the command exits.
   report = ("suites" | "tests" | "verbose")?  # What to show from `results`: a line per suite (`suites`), a line per test (`tests`), or a line per test plus logs as they arrive (`verbose`). Outside `verbose`, logs are shown only if the test fails.
+  depends_on = [target]?                # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                     # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?                 # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?       # (shared) Outputs to keep out of the shared build cache
+  dir = string?                         # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?              # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -861,13 +933,19 @@ target = exec.test {
 
 ```bit
 target = go.exe {
-  package = string    # Go package to build (e.g. "./cmd/myapp")
-  output = string?    # Output binary path, relative to `dir` (defaults to the name `go build` gives it: the last element of the package's import path, with `.exe` when GOOS, from `goos`, `env` or bit's environment, is `windows`)
-  flags = [string]?   # Extra flags passed to go build, except `-o`, which `output` sets. The files `-modfile`, `-overlay` and `-pgo` name are tracked as inputs. go runs in the directory `-C` names.
-  inputs = [string]?  # Input file glob patterns, relative to `dir` (in addition to Go sources)
-  goos = string?      # Target OS
-  goarch = string?    # Target architecture
-  cgo = bool?         # Enable cgo
+  package = string                 # Go package to build (e.g. "./cmd/myapp")
+  output = string?                 # Output binary path, relative to `dir` (defaults to the name `go build` gives it: the last element of the package's import path, with `.exe` when GOOS, from `goos`, `env` or bit's environment, is `windows`)
+  flags = [string]?                # Extra flags passed to go build, except `-o`, which `output` sets. The files `-modfile`, `-overlay` and `-pgo` name are tracked as inputs. go runs in the directory `-C` names.
+  inputs = [string]?               # Input file glob patterns, relative to `dir` (in addition to Go sources)
+  goos = string?                   # Target OS
+  goarch = string?                 # Target architecture
+  cgo = bool?                      # Enable cgo
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -881,12 +959,18 @@ target = go.exe {
 
 ```bit
 target = go.build {
-  package = string | [string]  # Go package pattern or list of patterns (e.g. "./...")
-  flags = [string]?            # Extra flags passed to go build. The files `-o` writes are tracked as outputs, and the files `-modfile`, `-overlay` and `-pgo` name as inputs. `bit --clean` removes the files `-o` wrote; from a directory, only the executables `go build` wrote there. go runs in the directory `-C` names.
-  inputs = [string]?           # Input file glob patterns, relative to `dir` (in addition to Go sources)
-  goos = string?               # Target OS
-  goarch = string?             # Target architecture
-  cgo = bool?                  # Enable cgo
+  package = string | [string]      # Go package pattern or list of patterns (e.g. "./...")
+  flags = [string]?                # Extra flags passed to go build. The files `-o` writes are tracked as outputs, and the files `-modfile`, `-overlay` and `-pgo` name as inputs. `bit --clean` removes the files `-o` wrote; from a directory, only the executables `go build` wrote there. go runs in the directory `-C` names.
+  inputs = [string]?               # Input file glob patterns, relative to `dir` (in addition to Go sources)
+  goos = string?                   # Target OS
+  goarch = string?                 # Target architecture
+  cgo = bool?                      # Enable cgo
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -894,13 +978,19 @@ target = go.build {
 
 ```bit
 target = go.generate {
-  package = string | [string]  # Go package pattern or list of patterns (e.g. "./...")
-  flags = [string]?            # Extra flags passed to go generate. The files `-modfile`, `-overlay` and `-pgo` name are tracked as inputs. go runs in the directory `-C` names.
-  inputs = [string]?           # Input file glob patterns, relative to `dir` (in addition to Go sources)
-  outputs = [string]?          # Output file paths produced by generate commands, relative to `dir`
-  goos = string?               # Target OS
-  goarch = string?             # Target architecture
-  cgo = bool?                  # Enable cgo
+  package = string | [string]      # Go package pattern or list of patterns (e.g. "./...")
+  flags = [string]?                # Extra flags passed to go generate. The files `-modfile`, `-overlay` and `-pgo` name are tracked as inputs. go runs in the directory `-C` names.
+  inputs = [string]?               # Input file glob patterns, relative to `dir` (in addition to Go sources)
+  outputs = [string]?              # Output file paths produced by generate commands, relative to `dir`
+  goos = string?                   # Target OS
+  goarch = string?                 # Target architecture
+  cgo = bool?                      # Enable cgo
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -915,6 +1005,12 @@ target = go.test {
   goos = string?                        # Target OS
   goarch = string?                      # Target architecture
   cgo = bool?                           # Enable cgo
+  depends_on = [target]?                # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                     # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?                 # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?       # (shared) Outputs to keep out of the shared build cache
+  dir = string?                         # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?              # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -928,9 +1024,15 @@ target = go.test {
 
 ```bit
 target = go.lint {
-  package = (string | [string])?  # Go package pattern or list of patterns
-  flags = [string]?               # Extra flags passed to golangci-lint run. The config `--config` names is tracked as an input instead of the one golangci-lint would find.
-  inputs = [string]?              # Input file glob patterns, relative to `dir` (in addition to Go sources)
+  package = (string | [string])?   # Go package pattern or list of patterns
+  flags = [string]?                # Extra flags passed to golangci-lint run. The config `--config` names is tracked as an input instead of the one golangci-lint would find.
+  inputs = [string]?               # Input file glob patterns, relative to `dir` (in addition to Go sources)
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -944,7 +1046,13 @@ target = go.lint {
 
 ```bit
 target = go.fmt {
-  package = (string | [string])?  # Go package pattern or list of patterns
+  package = (string | [string])?   # Go package pattern or list of patterns
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -952,7 +1060,13 @@ target = go.fmt {
 
 ```bit
 target = go.fmt-l {
-  package = (string | [string])?  # Go package pattern or list of patterns
+  package = (string | [string])?   # Go package pattern or list of patterns
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -982,6 +1096,12 @@ target = java.library {
   flags = [string]?                 # Extra flags passed to javac
   output = string?                  # Output jar path, relative to `dir` (defaults to `build/<name>.jar`, where `<name>` is the last element of `dir`)
   inputs = [string]?                # Extra input file globs, relative to `dir` (in addition to sources, resources and the class path)
+  depends_on = [target]?            # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                 # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?             # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?   # (shared) Outputs to keep out of the shared build cache
+  dir = string?                     # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?          # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -996,9 +1116,15 @@ target = java.library {
 
 ```bit
 target = java.binary {
-  classpath = [string]  # Jars the application runs with, relative to `dir`, such as a library's `classpath` output
-  main = string?        # Main class, as a binary name such as `com.example.Main` or `Outer$Inner`, which a `classpath` jar must hold (defaults to the only class in the first `classpath` jar with a `main` method; one declared `public static void main(String[])` is preferred over JDK 25's instance and parameterless forms)
-  output = string?      # Output directory, relative to `dir` (defaults to `build/<name>`, where `<name>` is the last element of `dir`). The jar takes the directory's name.
+  classpath = [string]             # Jars the application runs with, relative to `dir`, such as a library's `classpath` output
+  main = string?                   # Main class, as a binary name such as `com.example.Main` or `Outer$Inner`, which a `classpath` jar must hold (defaults to the only class in the first `classpath` jar with a `main` method; one declared `public static void main(String[])` is preferred over JDK 25's instance and parameterless forms)
+  output = string?                 # Output directory, relative to `dir` (defaults to `build/<name>`, where `<name>` is the last element of `dir`). The jar takes the directory's name.
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1023,6 +1149,12 @@ target = java.test {
   args = [string]?                      # Extra arguments passed to the launcher's `execute` command, such as `--include-tag=fast`
   report = ("suites" | "tests" | "verbose")?  # What to show: a line per test class (`suites`), a line per test (`tests`), or a line per test plus the launcher's output as it arrives (`verbose`). Outside `verbose`, the launcher's output is shown only when it fails without a failing test to explain it.
   inputs = [string]?                    # Extra input file globs, relative to `dir` (in addition to test sources, resources and the class path). Add files tests read from elsewhere.
+  depends_on = [target]?                # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                     # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?                 # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?       # (shared) Outputs to keep out of the shared build cache
+  dir = string?                         # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?              # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1036,11 +1168,17 @@ target = java.test {
 
 ```bit
 target = java.maven {
-  artifacts = [string]      # Artifacts to resolve, as `group:artifact:version`, or `group:artifact[:extension[:classifier]]:version`. The version may be left out when a BOM in `boms` manages it.
-  boms = [string]?          # BOMs whose managed versions apply to the artifacts and their dependencies, as `group:artifact:version`
-  repositories = [string]?  # Repository URLs, searched in order (defaults to Maven Central). Mirrors and credentials come from `~/.m2/settings.xml`, whose `<server>` and `<mirrorOf>` ids name Maven Central as `central` and any other repository by its URL.
-  lock = string?            # Lockfile path, relative to `dir` (defaults to `maven.lock.json`)
-  frozen = bool?            # Fail rather than resolve when the lockfile is out of date, as CI should
+  artifacts = [string]             # Artifacts to resolve, as `group:artifact:version`, or `group:artifact[:extension[:classifier]]:version`. The version may be left out when a BOM in `boms` manages it.
+  boms = [string]?                 # BOMs whose managed versions apply to the artifacts and their dependencies, as `group:artifact:version`
+  repositories = [string]?         # Repository URLs, searched in order (defaults to Maven Central). Mirrors and credentials come from `~/.m2/settings.xml`, whose `<server>` and `<mirrorOf>` ids name Maven Central as `central` and any other repository by its URL.
+  lock = string?                   # Lockfile path, relative to `dir` (defaults to `maven.lock.json`)
+  frozen = bool?                   # Fail rather than resolve when the lockfile is out of date, as CI should
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1056,7 +1194,13 @@ target = java.maven {
 
 ```bit
 target = pnpm.install {
-  frozen = bool?  # Pass `--frozen-lockfile` (reproducible installs, default `true`), or `--no-frozen-lockfile`, which updates an outdated lockfile even where pnpm would freeze it, as in CI
+  frozen = bool?                   # Pass `--frozen-lockfile` (reproducible installs, default `true`), or `--no-frozen-lockfile`, which updates an outdated lockfile even where pnpm would freeze it, as in CI
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1070,11 +1214,17 @@ target = pnpm.install {
 
 ```bit
 target = pnpm.run {
-  script = string                 # Script name from `package.json` (e.g. "build")
-  package = string?               # Package name from its `package.json`. Omit to run the script of the project in `dir`; at the workspace root, the script may touch any package, so every project's sources are tracked.
-  args = [string]?                # Additional arguments passed to the script, exactly as given
-  outputs = (string | [string])?  # Output file or list of output files/directories produced by the script, relative to `dir`
-  inputs = [string]?              # Extra input file globs, relative to `dir` (added to the files at the workspace root, and the sources of the package and of its `workspace:`, `link:` and `file:` dependencies)
+  script = string                  # Script name from `package.json` (e.g. "build")
+  package = string?                # Package name from its `package.json`. Omit to run the script of the project in `dir`; at the workspace root, the script may touch any package, so every project's sources are tracked.
+  args = [string]?                 # Additional arguments passed to the script, exactly as given
+  outputs = (string | [string])?   # Output file or list of output files/directories produced by the script, relative to `dir`
+  inputs = [string]?               # Extra input file globs, relative to `dir` (added to the files at the workspace root, and the sources of the package and of its `workspace:`, `link:` and `file:` dependencies)
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1089,10 +1239,16 @@ target = pnpm.run {
 
 ```bit
 target = pnpm.test {
-  script = string?    # Script name from `package.json` (defaults to "test")
-  package = string?   # Package name from its `package.json`. Omit to run the script of the project in `dir`; at the workspace root, the script may touch any package, so every project's sources are tracked.
-  args = [string]?    # Additional arguments passed to the script, exactly as given
-  inputs = [string]?  # Extra input file globs, relative to `dir` (added to the files at the workspace root, and the sources of the package and of its `workspace:`, `link:` and `file:` dependencies)
+  script = string?                 # Script name from `package.json` (defaults to "test")
+  package = string?                # Package name from its `package.json`. Omit to run the script of the project in `dir`; at the workspace root, the script may touch any package, so every project's sources are tracked.
+  args = [string]?                 # Additional arguments passed to the script, exactly as given
+  inputs = [string]?               # Extra input file globs, relative to `dir` (added to the files at the workspace root, and the sources of the package and of its `workspace:`, `link:` and `file:` dependencies)
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1110,12 +1266,18 @@ target = pnpm.test {
 
 ```bit
 target = protoc.generate {
-  sources = [string]        # Protobuf files or glob patterns to compile, relative to `dir`
-  include = [string]?       # Import paths passed as `-I` (defaults to `dir`)
-  out = {string = string}   # Output directory for each generator (e.g. `{ go = "gen/go" }` passes `--go_out=gen/go`), optionally preceded by generator options and `:`, as in `paths=source_relative:gen/go`
-  opt = {string = string}?  # Options for each generator (e.g. `{ go = "paths=source_relative" }` passes `--go_opt=paths=source_relative`). Options that name an existing file are tracked as inputs.
-  flags = [string]?         # Extra flags passed to protoc. `-I`/`--proto_path` paths are searched for imports after `include`, `--descriptor_set_in` files are tracked as inputs, and `--descriptor_set_out`/`-o` files as outputs.
-  incremental = bool?       # Compile only the sources that changed or import a changed file. Every generator must write each output from a single source; descriptor sets, documentation, and merged API specs need full runs.
+  sources = [string]               # Protobuf files or glob patterns to compile, relative to `dir`
+  include = [string]?              # Import paths passed as `-I` (defaults to `dir`)
+  out = {string = string}          # Output directory for each generator (e.g. `{ go = "gen/go" }` passes `--go_out=gen/go`), optionally preceded by generator options and `:`, as in `paths=source_relative:gen/go`
+  opt = {string = string}?         # Options for each generator (e.g. `{ go = "paths=source_relative" }` passes `--go_opt=paths=source_relative`). Options that name an existing file are tracked as inputs.
+  flags = [string]?                # Extra flags passed to protoc. `-I`/`--proto_path` paths are searched for imports after `include`, `--descriptor_set_in` files are tracked as inputs, and `--descriptor_set_out`/`-o` files as outputs.
+  incremental = bool?              # Compile only the sources that changed or import a changed file. Every generator must write each output from a single source; descriptor sets, documentation, and merged API specs need full runs.
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1131,13 +1293,19 @@ target = protoc.generate {
 
 ```bit
 target = rust.build {
-  package = string?     # Package to build (-p flag)
-  flags = [string]?     # Extra flags passed to cargo build
-  features = [string]?  # Features to enable
-  all_features = bool?  # Enable all features
-  target = string?      # Target triple (e.g. "x86_64-unknown-linux-musl")
-  profile = string?     # Build profile (e.g. "release")
-  toolchain = string?   # Rust toolchain (e.g. "nightly")
+  package = string?                # Package to build (-p flag)
+  flags = [string]?                # Extra flags passed to cargo build
+  features = [string]?             # Features to enable
+  all_features = bool?             # Enable all features
+  target = string?                 # Target triple (e.g. "x86_64-unknown-linux-musl")
+  profile = string?                # Build profile (e.g. "release")
+  toolchain = string?              # Rust toolchain (e.g. "nightly")
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1145,14 +1313,20 @@ target = rust.build {
 
 ```bit
 target = rust.exe {
-  bin = string?         # Binary target name. If omitted, the one `cargo run` would build: the package's only binary, or its `default-run`. With several binaries and no `default-run`, the target fails.
-  package = string?     # Package containing the binary (-p flag)
-  flags = [string]?     # Extra flags passed to cargo build
-  features = [string]?  # Features to enable
-  all_features = bool?  # Enable all features
-  target = string?      # Target triple (e.g. "x86_64-unknown-linux-musl")
-  profile = string?     # Build profile (e.g. "release")
-  toolchain = string?   # Rust toolchain (e.g. "nightly")
+  bin = string?                    # Binary target name. If omitted, the one `cargo run` would build: the package's only binary, or its `default-run`. With several binaries and no `default-run`, the target fails.
+  package = string?                # Package containing the binary (-p flag)
+  flags = [string]?                # Extra flags passed to cargo build
+  features = [string]?             # Features to enable
+  all_features = bool?             # Enable all features
+  target = string?                 # Target triple (e.g. "x86_64-unknown-linux-musl")
+  profile = string?                # Build profile (e.g. "release")
+  toolchain = string?              # Rust toolchain (e.g. "nightly")
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1174,6 +1348,12 @@ target = rust.test {
   target = string?                      # Target triple (e.g. "x86_64-unknown-linux-musl")
   profile = string?                     # Build profile (e.g. "release")
   toolchain = string?                   # Rust toolchain (e.g. "nightly")
+  depends_on = [target]?                # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                     # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?                 # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?       # (shared) Outputs to keep out of the shared build cache
+  dir = string?                         # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?              # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1187,13 +1367,19 @@ target = rust.test {
 
 ```bit
 target = rust.clippy {
-  package = string?     # Package to lint (-p flag)
-  flags = [string]?     # Extra flags passed to cargo clippy
-  features = [string]?  # Features to enable
-  all_features = bool?  # Enable all features
-  target = string?      # Target triple (e.g. "x86_64-unknown-linux-musl")
-  profile = string?     # Build profile (e.g. "release")
-  toolchain = string?   # Rust toolchain (e.g. "nightly")
+  package = string?                # Package to lint (-p flag)
+  flags = [string]?                # Extra flags passed to cargo clippy
+  features = [string]?             # Features to enable
+  all_features = bool?             # Enable all features
+  target = string?                 # Target triple (e.g. "x86_64-unknown-linux-musl")
+  profile = string?                # Build profile (e.g. "release")
+  toolchain = string?              # Rust toolchain (e.g. "nightly")
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1207,11 +1393,17 @@ target = rust.clippy {
 
 ```bit
 target = rust.fmt {
-  package = string?    # Package to format (-p flag)
-  flags = [string]?    # Extra flags passed to cargo fmt
-  target = string?     # Target triple (e.g. "x86_64-unknown-linux-musl")
-  profile = string?    # Build profile (e.g. "release")
-  toolchain = string?  # Rust toolchain (e.g. "nightly")
+  package = string?                # Package to format (-p flag)
+  flags = [string]?                # Extra flags passed to cargo fmt
+  target = string?                 # Target triple (e.g. "x86_64-unknown-linux-musl")
+  profile = string?                # Build profile (e.g. "release")
+  toolchain = string?              # Rust toolchain (e.g. "nightly")
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 
@@ -1219,11 +1411,17 @@ target = rust.fmt {
 
 ```bit
 target = rust.fmt-check {
-  package = string?    # Package to format (-p flag)
-  flags = [string]?    # Extra flags passed to cargo fmt
-  target = string?     # Target triple (e.g. "x86_64-unknown-linux-musl")
-  profile = string?    # Build profile (e.g. "release")
-  toolchain = string?  # Rust toolchain (e.g. "nightly")
+  package = string?                # Package to format (-p flag)
+  flags = [string]?                # Extra flags passed to cargo fmt
+  target = string?                 # Target triple (e.g. "x86_64-unknown-linux-musl")
+  profile = string?                # Build profile (e.g. "release")
+  toolchain = string?              # Rust toolchain (e.g. "nightly")
+  depends_on = [target]?           # (shared) Content-coupled dependencies: they run first, and a change to one reruns this target
+  after = [target]?                # (shared) Ordering-only dependencies: they run first, but a change to one does not rerun this target
+  concurrency = number?            # (shared) Maximum number of this target's matrix slices that run at once
+  uncached = (string | [string])?  # (shared) Outputs to keep out of the shared build cache
+  dir = string?                    # (shared) Directory the target's commands run in, relative to the project root (defaults to the project root). Relative paths in the target's other fields are relative to it
+  env = {string = string}?         # (shared) Environment variables set for every command the target runs. Changing one reruns the target
 }
 ```
 

@@ -13,4 +13,12 @@ bit --schema env
 stdout '\A[^\n]*Builtins[^\n]*\n\n'
 ! stdout 'docker\.image'
 
+# Every resource's inputs include the fields every target accepts, marked
+# shared after the resource's own.
+bit --schema exec
+stdout '^exec \(build\)[^\n]*\n  Inputs:\n(    [^\n]*\n)*    dir \(string\?, shared\) — Directory the target''s commands run in'
+stdout '^exec\.test \(test\)[^\n]*\n  Inputs:\n(    [^\n]*\n)*    depends_on \(\[target\]\?, shared\) — '
+stdout '^    env \(\{string = string\}\?, shared\) — '
+stdout '^    command \(string\) — '
+
 -- BUILD.bit --

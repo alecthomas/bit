@@ -6,6 +6,13 @@ exec jq -e '(.docker.resources | type) == "array"' schema.json
 exec jq -e '.tools.resources[0].name == "tools.image"' schema.json
 exec jq -e '(.tools.functions | type) == "array"' schema.json
 
+# Every resource's inputs include the fields every target accepts, marked
+# shared. A module instance accepts only its params and the dependency lists.
+exec jq -e '.exec.resources[] | select(.name == "exec").inputs.fields[] | select(.name == "dir") | .type == "string?" and .shared == true' schema.json
+exec jq -e '.exec.resources[] | select(.name == "exec").inputs.fields[] | select(.name == "command") | has("shared") | not' schema.json
+exec jq -e '[.exec.resources[] | select(.name == "exec.test").inputs.fields[] | select(.shared).name] == ["depends_on", "after", "concurrency", "uncached", "dir", "env"]' schema.json
+exec jq -e '[.tools.resources[0].inputs.fields[] | [.name, .shared]] == [["tag", null], ["depends_on", true], ["after", true]]' schema.json
+
 -- BUILD.bit --
 import "./tools" as tools
 -- tools/image.bit --
