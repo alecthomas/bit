@@ -220,3 +220,38 @@ let x = 42
   (let_statement
     name: (identifier)
     value: (number)))
+
+================================================================================
+empty comment line
+================================================================================
+# first
+#
+# second
+let x = 42
+#
+--------------------------------------------------------------------------------
+(source_file
+  (comment)
+  (comment)
+  (comment)
+  (let_statement
+    name: (identifier)
+    value: (number))
+  (comment))
+
+================================================================================
+hash inside string is not a comment
+================================================================================
+let x = "a # b #c #"
+let y = "#{z} #"
+--------------------------------------------------------------------------------
+(source_file
+  (let_statement
+    name: (identifier)
+    value: (string))
+  (let_statement
+    name: (identifier)
+    value: (string
+      (interpolation
+        (reference
+          (identifier))))))

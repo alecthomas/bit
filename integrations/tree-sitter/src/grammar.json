@@ -12,7 +12,7 @@
     },
     "comment": {
       "type": "PATTERN",
-      "value": "#[ \\t][^\\n]*"
+      "value": "#([ \\t\\r][^\\n]*)?"
     },
     "_statement": {
       "type": "CHOICE",
@@ -1551,8 +1551,12 @@
     "_bare_hash": {
       "type": "IMMEDIATE_TOKEN",
       "content": {
-        "type": "STRING",
-        "value": "#"
+        "type": "PREC",
+        "value": 1,
+        "content": {
+          "type": "STRING",
+          "value": "#"
+        }
       }
     },
     "escape_sequence": {
@@ -1568,8 +1572,12 @@
         {
           "type": "IMMEDIATE_TOKEN",
           "content": {
-            "type": "STRING",
-            "value": "#{"
+            "type": "PREC",
+            "value": 1,
+            "content": {
+              "type": "STRING",
+              "value": "#{"
+            }
           }
         },
         {

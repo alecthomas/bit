@@ -15,9 +15,11 @@ module.exports = grammar({
   rules: {
     source_file: $ => repeat($._statement),
 
-    // `# ` (or `#\t`) starts a comment. `#{...}` is string interpolation, so
-    // `#` not followed by whitespace is reserved — never a comment.
-    comment: $ => /#[ \t][^\n]*/,
+    // `#` before whitespace or end of line starts a comment, as in src/parser.rs.
+    //
+    // Without lookahead this also accepts reserved `#x`, which only affects
+    // invalid input.
+    comment: $ => /#([ \t\r][^\n]*)?/,
 
     _statement: $ => choice(
       $.import_statement,
@@ -306,14 +308,16 @@ module.exports = grammar({
 
     _string_content: _ => token.immediate(prec(1, /[^"\\#]+/)),
 
-    // A `#` that isn't followed by `{`. Tree-sitter's GLR lexer picks the
-    // longest match, so `#{` is preferred over `#` when both apply.
-    _bare_hash: _ => token.immediate('#'),
+    // A `#` that isn't followed by `{`; longest match prefers `#{`.
+    //
+    // Both outrank `comment`, which would otherwise win on length and swallow
+    // the closing quote.
+    _bare_hash: _ => token.immediate(prec(1, '#')),
 
     escape_sequence: _ => token.immediate(/\\./),
 
     interpolation: $ => seq(
-      token.immediate('#{'),
+      token.immediate(prec(1, '#{')),
       $._expression,
       '}',
     ),
