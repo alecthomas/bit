@@ -114,6 +114,24 @@ group deploy = [app.deploy, lib.api]
         (identifier)))))
 
 ================================================================================
+group with target patterns
+================================================================================
+group lint = [lint-*, app.*, *-check, fmt]
+--------------------------------------------------------------------------------
+(source_file
+  (group_statement
+    name: (identifier)
+    (group_member
+      name: (target_pattern))
+    (group_member
+      name: (target_pattern))
+    (group_member
+      name: (target_pattern))
+    (group_member
+      name: (dotted_identifier
+        (identifier)))))
+
+================================================================================
 group selects parameterized matrix slice
 ================================================================================
 group release = [build["arm64"](tag = "1.2.3")]

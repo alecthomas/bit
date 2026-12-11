@@ -2537,4 +2537,142 @@ group publish(tag : string) = [image(tag = tag)]
         )
         .unwrap();
     }
+
+    fn wildcard_targets() -> &'static str {
+        r#"
+let arch = ["amd64", "arm64"]
+
+lint-go = exec {
+  command = "lint go"
+}
+lint-proto = exec {
+  command = "lint proto"
+}
+lint-arch[arch] = exec {
+  command = "lint #{arch}"
+}
+explicit lint-slow = exec {
+  command = "lint slow"
+}
+fmt-check = exec {
+  command = "fmt"
+}
+build = exec {
+  command = "build"
+}
+"#
+    }
+
+    #[test]
+    fn group_wildcards_select_matching_targets() {
+        let input = format!("{}group lint = [lint-*, fmt-*]\n", wildcard_targets());
+        let module = parser::parse(&input, "<test>").unwrap();
+        let (dag, _scope) = load(&module, &Map::new(), &test_registry(), &EmptyStore, &[]).unwrap();
+        assert_eq!(
+            dag.groups()["lint"].targets,
+            vec![
+                r#"lint-arch["amd64"]"#,
+                r#"lint-arch["arm64"]"#,
+                "lint-go",
+                "lint-proto",
+                "fmt-check"
+            ]
+        );
+    }
+
+    #[test]
+    fn dependency_list_wildcards_expand_to_matching_targets() {
+        let input = format!(
+            "{}package = exec {{\n  command = \"package\"\n  depends_on = [lint-*]\n  after = [fmt-*]\n}}\n",
+            wildcard_targets()
+        );
+        let module = parser::parse(&input, "<test>").unwrap();
+        let (dag, _scope) = load(&module, &Map::new(), &test_registry(), &EmptyStore, &[]).unwrap();
+        let mut deps = dag.deps("package");
+        deps.sort();
+        assert_eq!(
+            deps,
+            vec![
+                "fmt-check",
+                r#"lint-arch["amd64"]"#,
+                r#"lint-arch["arm64"]"#,
+                "lint-go",
+                "lint-proto"
+            ]
+        );
+    }
+
+    #[test]
+    fn scalar_wildcard_errors() {
+        let input = format!(
+            "{}package = exec {{\n  command = \"package\"\n  depends_on = lint-*\n}}\n",
+            wildcard_targets()
+        );
+        let module = parser::parse(&input, "<test>").unwrap();
+        let result = load(&module, &Map::new(), &test_registry(), &EmptyStore, &[]);
+        assert!(
+            matches!(&result, Err(LoadError::InvalidInvocation { name, message, .. })
+                if name == "lint-*" && message.contains("list element")),
+            "{:?}",
+            result.err()
+        );
+    }
+
+    #[test]
+    fn wildcard_without_matches_errors() {
+        let input = format!("{}group test = [test-*]\n", wildcard_targets());
+        let module = parser::parse(&input, "<test>").unwrap();
+        let result = load(&module, &Map::new(), &test_registry(), &EmptyStore, &[]);
+        assert!(
+            matches!(&result, Err(LoadError::InvalidInvocation { name, message, .. })
+                if name == "test-*" && message == "matches no targets"),
+            "{:?}",
+            result.err()
+        );
+    }
+
+    #[test]
+    fn module_wildcards_match_within_one_segment() {
+        let dir = tempfile::tempdir().unwrap();
+        write_module(
+            dir.path(),
+            "mymod",
+            "mymod",
+            r#"
+lint-a = exec {
+  command = "a"
+}
+lint-b = exec {
+  command = "b"
+}
+build = exec {
+  command = "build"
+}
+
+group lint = [lint-*]
+"#,
+        );
+        let input = r#"
+inst = mymod {}
+lint-outer = exec {
+  command = "outer"
+}
+
+group all = [inst.*]
+group outer = [lint-*]
+"#;
+        let module = parser::parse(input, "<test>").unwrap();
+        let (dag, _scope) = load(
+            &module,
+            &Map::new(),
+            &test_registry(),
+            &EmptyStore,
+            &roots(dir.path(), "mymod"),
+        )
+        .unwrap();
+        let groups = dag.groups();
+        assert_eq!(groups["inst.lint"].targets, vec!["inst.lint-a", "inst.lint-b"]);
+        assert_eq!(groups["all"].targets, vec!["inst.build", "inst.lint-a", "inst.lint-b"]);
+        assert_eq!(groups["outer"].targets, vec!["lint-outer"]);
+    }
 }

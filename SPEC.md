@@ -68,6 +68,8 @@ container = docker.container {
 
 `depends_on` means "I depend on this": the parent's content hash is part of the child's. `after` means "run this first": ordering only. Expression refs (e.g. `image.ref`) implicitly create content edges.
 
+A target name containing `*` is a wildcard, such as `lint-*` or `app.*`. As a list element in a target field or group, it expands to every matching target, in name order. Anywhere else it is an error, as is a wildcard that matches nothing. A `*` matches within one dotted segment, so `lint-*` matches no module member and `app.*` matches `app.server` but not `app.db.migrate`. A wildcard selects plain targets, module members, and matrix targets (as all their slices). It does not select groups, parameterized targets, or `explicit` targets. Inside a module, a wildcard whose first segment matches one of the module's own targets refers to that instance's targets; otherwise it refers to outer targets.
+
 Every target also accepts these engine fields, handled by the engine rather than the provider:
 
 | Field | Meaning |
@@ -437,7 +439,7 @@ group test   = [unit_tests, lint]
 group deploy(name: string) = [publish(name = name)]
 ```
 
-An entry is a target, group, or module member (`app.run`), optionally followed by matrix keys (`binary["arm64"]`) and named arguments. Groups can take parameters, passed on the command line as `bit deploy name=app`. `bit` with no arguments runs the `default` group, or every non-`explicit` target if there is none. `bit ...` runs every non-`explicit` target.
+An entry is a target, group, or module member (`app.run`), optionally followed by matrix keys (`binary["arm64"]`) and named arguments, or a target wildcard such as `lint-*` (§1). Groups can take parameters, passed on the command line as `bit deploy name=app`. `bit` with no arguments runs the `default` group, or every non-`explicit` target if there is none. `bit ...` runs every non-`explicit` target.
 
 `output name = expr` exports a value from a module (§2).
 

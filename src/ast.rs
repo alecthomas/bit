@@ -148,6 +148,9 @@ pub struct Group {
 /// A target or group selected from a group definition.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GroupMember {
+    /// A target or group name, or a target pattern when it contains `*`.
+    /// Identifiers cannot contain `*`, and the parser gives a pattern no
+    /// matrix keys or arguments.
     pub name: String,
     pub keys: Option<Vec<Expr>>,
     pub args: Vec<Field>,
@@ -201,7 +204,7 @@ impl std::fmt::Display for Expr {
                 write!(f, "]")
             }
             Expr::Ref(parts) => write!(f, "{}", parts.join(".")),
-            Expr::TargetRef(name) => write!(f, "{name}"),
+            Expr::TargetRef(name) | Expr::TargetPattern(name) => write!(f, "{name}"),
             Expr::MatrixRef { name, keys, fields } => {
                 write!(f, "{name}[")?;
                 for (index, key) in keys.iter().enumerate() {
@@ -277,6 +280,10 @@ pub enum Expr {
     Ref(Vec<String>),
     /// A typed target-reference value.
     TargetRef(String),
+    /// A target name containing `*` wildcards, such as `lint-*` or `app.*`.
+    /// Invocation materialization replaces it, as a list element, with a
+    /// reference to every matching target; anywhere else it is an error.
+    TargetPattern(String),
     /// A matrix slice selected by typed expressions: `name[key].field`.
     MatrixRef {
         name: String,

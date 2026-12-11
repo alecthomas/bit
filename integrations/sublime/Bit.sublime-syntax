@@ -17,6 +17,8 @@ variables:
   types: '(?:bool|duration|int|number|path|string)'
   # END generated
   ident: '[A-Za-z_][A-Za-z0-9_-]*'
+  # A dotted target name with at least one `*`, such as `lint-*` or `app.*`.
+  target_pattern: '(?:[A-Za-z_*][A-Za-z0-9_*-]*\.)*(?:{{ident}})?\*[A-Za-z0-9_*-]*(?:\.[A-Za-z_*][A-Za-z0-9_*-]*)*'
   # Identifiers may contain `-`, so `\b` would match inside `pre-commit`.
   before: '(?<![A-Za-z0-9_-])'
   after: '(?![A-Za-z0-9_-])'
@@ -105,6 +107,8 @@ contexts:
       scope: variable.other.bit
     - match: '{{before}}{{ident}}(?=\s*\()'
       scope: variable.function.bit
+    - match: '{{before}}{{target_pattern}}'
+      scope: variable.other.bit
     - match: '\{'
       scope: punctuation.section.braces.begin.bit
       push: braces

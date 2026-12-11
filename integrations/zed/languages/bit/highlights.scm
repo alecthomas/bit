@@ -118,6 +118,8 @@
 (dotted_identifier
   (identifier) @variable)
 
+(target_pattern) @variable
+
 ; Punctuation
 [
   "{"

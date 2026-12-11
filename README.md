@@ -239,6 +239,9 @@ Params, variables, targets, and groups must have distinct names within a `.bit` 
 group default = [server, test]
 ```
 
+A `*` wildcard in a list of targets selects every matching non-`explicit`
+target, such as `group lint = [lint-*, fmt-*]` or `depends_on = [lint-*]`.
+
 Groups can also declare parameters and pass them explicitly to targets or
 other groups:
 

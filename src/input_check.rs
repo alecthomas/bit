@@ -228,7 +228,8 @@ impl Checker<'_> {
                 self.check(lhs, expected, path)?;
                 self.check(rhs, expected, path)
             }
-            Expr::TargetCall { .. } => Ok(()),
+            // Materialization expands or rejects patterns before inputs are checked.
+            Expr::TargetCall { .. } | Expr::TargetPattern(_) => Ok(()),
             Expr::Number(_) | Expr::Bool(_) | Expr::Duration(_) | Expr::TargetRef(_) => mismatch(),
         }
     }

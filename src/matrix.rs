@@ -269,7 +269,7 @@ fn rewrite_matrix_expr(expr: &Expr, key_subs: &HashMap<String, Expr>, target_sub
             }
             expr.clone()
         }
-        Expr::TargetRef(_) => expr.clone(),
+        Expr::TargetRef(_) | Expr::TargetPattern(_) => expr.clone(),
         Expr::MatrixRef { name, keys, fields } => Expr::MatrixRef {
             name: name.clone(),
             keys: keys

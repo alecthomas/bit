@@ -70,6 +70,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       },
@@ -135,6 +139,10 @@
           },
           {
             "type": "target_call",
+            "named": true
+          },
+          {
+            "type": "target_pattern",
             "named": true
           }
         ]
@@ -219,6 +227,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       },
@@ -294,6 +306,10 @@
           },
           {
             "type": "target_call",
+            "named": true
+          },
+          {
+            "type": "target_pattern",
             "named": true
           }
         ]
@@ -402,6 +418,10 @@
         },
         {
           "type": "target_call",
+          "named": true
+        },
+        {
+          "type": "target_pattern",
           "named": true
         }
       ]
@@ -515,6 +535,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       }
@@ -540,6 +564,10 @@
         "types": [
           {
             "type": "dotted_identifier",
+            "named": true
+          },
+          {
+            "type": "target_pattern",
             "named": true
           }
         ]
@@ -623,6 +651,10 @@
         },
         {
           "type": "target_call",
+          "named": true
+        },
+        {
+          "type": "target_pattern",
           "named": true
         }
       ]
@@ -777,6 +809,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       },
@@ -859,6 +895,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       },
@@ -940,6 +980,10 @@
           },
           {
             "type": "target_call",
+            "named": true
+          },
+          {
+            "type": "target_pattern",
             "named": true
           }
         ]
@@ -1059,6 +1103,10 @@
         {
           "type": "target_call",
           "named": true
+        },
+        {
+          "type": "target_pattern",
+          "named": true
         }
       ]
     }
@@ -1166,6 +1214,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       }
@@ -1253,6 +1305,10 @@
         },
         {
           "type": "target_call",
+          "named": true
+        },
+        {
+          "type": "target_pattern",
           "named": true
         }
       ]
@@ -1352,6 +1408,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       },
@@ -1443,6 +1503,10 @@
           },
           {
             "type": "target_call",
+            "named": true
+          },
+          {
+            "type": "target_pattern",
             "named": true
           }
         ]
@@ -1575,6 +1639,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       }
@@ -1688,6 +1756,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       }
@@ -1787,6 +1859,10 @@
         {
           "type": "target_call",
           "named": true
+        },
+        {
+          "type": "target_pattern",
+          "named": true
         }
       ]
     }
@@ -1884,6 +1960,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       }
@@ -1963,6 +2043,10 @@
           },
           {
             "type": "target_call",
+            "named": true
+          },
+          {
+            "type": "target_pattern",
             "named": true
           }
         ]
@@ -2062,6 +2146,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       }
@@ -2149,6 +2237,10 @@
           },
           {
             "type": "target_call",
+            "named": true
+          },
+          {
+            "type": "target_pattern",
             "named": true
           }
         ]
@@ -2257,6 +2349,10 @@
           },
           {
             "type": "target_call",
+            "named": true
+          },
+          {
+            "type": "target_pattern",
             "named": true
           }
         ]
@@ -2381,6 +2477,10 @@
         {
           "type": "target_call",
           "named": true
+        },
+        {
+          "type": "target_pattern",
+          "named": true
         }
       ]
     }
@@ -2467,6 +2567,10 @@
           {
             "type": "target_call",
             "named": true
+          },
+          {
+            "type": "target_pattern",
+            "named": true
           }
         ]
       }
@@ -2549,6 +2653,10 @@
         },
         {
           "type": "target_call",
+          "named": true
+        },
+        {
+          "type": "target_pattern",
           "named": true
         }
       ]
@@ -3042,6 +3150,10 @@
   {
     "type": "string",
     "named": false
+  },
+  {
+    "type": "target_pattern",
+    "named": true
   },
   {
     "type": "then",

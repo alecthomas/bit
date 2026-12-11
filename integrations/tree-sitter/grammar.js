@@ -86,10 +86,13 @@ module.exports = grammar({
       optional(seq('=', field('default', $._expression))),
     ),
 
-    group_member: $ => seq(
-      field('name', $.dotted_identifier),
-      optional(seq('[', $._matrix_key, repeat(seq(',', $._matrix_key)), ']')),
-      optional(field('arguments', $.argument_list)),
+    group_member: $ => choice(
+      field('name', $.target_pattern),
+      seq(
+        field('name', $.dotted_identifier),
+        optional(seq('[', $._matrix_key, repeat(seq(',', $._matrix_key)), ']')),
+        optional(field('arguments', $.argument_list)),
+      ),
     ),
 
     argument_list: $ => seq(
@@ -288,6 +291,7 @@ module.exports = grammar({
       $.parenthesized_expression,
       $.target_call,
       $.call,
+      $.target_pattern,
       $.reference,
     ),
 
@@ -435,5 +439,13 @@ module.exports = grammar({
     // ── Identifier ──
 
     identifier: _ => /[A-Za-z_][A-Za-z0-9_-]*/,
+
+    // A dotted target name with at least one `*` wildcard: `lint-*`, `app.*`.
+    // Each segment starts with a letter, `_`, or `*`.
+    target_pattern: _ => token(seq(
+      repeat(seq(/[A-Za-z_*][A-Za-z0-9_*-]*/, '.')),
+      /([A-Za-z_][A-Za-z0-9_-]*)?\*[A-Za-z0-9_*-]*/,
+      repeat(seq('.', /[A-Za-z_*][A-Za-z0-9_*-]*/)),
+    )),
   },
 });

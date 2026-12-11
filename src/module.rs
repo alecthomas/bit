@@ -570,7 +570,10 @@ pub fn expand_module(
         }
         for call in &mut declaration.members {
             let root_name = call.name.split('.').next().unwrap_or(&call.name);
-            if inner_target_names.contains(root_name) || inner_group_names.contains(root_name) {
+            if inner_target_names.contains(root_name)
+                || inner_group_names.contains(root_name)
+                || pattern_selects_inner_targets(&call.name, &inner_target_names)
+            {
                 call.name = format!("{instance_name}.{}", call.name);
             }
             if let Some(keys) = &mut call.keys {
@@ -600,6 +603,17 @@ pub fn expand_module(
     Ok(())
 }
 
+/// Whether a pattern inside a module refers to the module's own targets.
+///
+/// As with a reference, its first segment decides by matching an inner target.
+fn pattern_selects_inner_targets(pattern: &str, inner_targets: &HashSet<String>) -> bool {
+    let root = pattern.split('.').next().unwrap_or(pattern);
+    crate::invocation::is_target_pattern(pattern)
+        && inner_targets
+            .iter()
+            .any(|name| crate::invocation::target_pattern_matches(root, name))
+}
+
 /// Rewrite an expression for use inside an expanded module.
 ///
 /// - Refs to inner targets are prefixed: `image.ref` -> `staging.image.ref`
@@ -626,6 +640,9 @@ pub(crate) fn rewrite_expr(
                 return sub.clone();
             }
             expr.clone()
+        }
+        Expr::TargetPattern(pattern) if pattern_selects_inner_targets(pattern, inner_targets) => {
+            Expr::TargetPattern(format!("{prefix}.{pattern}"))
         }
         Expr::TargetRef(name) => Expr::TargetRef(if inner_targets.contains(name) {
             format!("{prefix}.{name}")
@@ -725,7 +742,7 @@ pub(crate) fn rewrite_expr(
             Box::new(rewrite_expr(lhs, inner_targets, substitutions, prefix)),
             Box::new(rewrite_expr(rhs, inner_targets, substitutions, prefix)),
         ),
-        Expr::Number(_) | Expr::Bool(_) | Expr::Duration(_) | Expr::Null => expr.clone(),
+        Expr::TargetPattern(_) | Expr::Number(_) | Expr::Bool(_) | Expr::Duration(_) | Expr::Null => expr.clone(),
     }
 }
 

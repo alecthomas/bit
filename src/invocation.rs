@@ -169,6 +169,41 @@ impl Instantiator<'_> {
         }
     }
 
+    /// The non-`explicit` targets a bare name selects that match `pattern`, sorted.
+    ///
+    /// Must run after module and matrix expansion so every candidate exists,
+    /// and before dependency wiring so expansions are wired like written names.
+    fn match_targets(&self, pattern: &str) -> Result<Vec<String>, LoadError> {
+        let is_plain = |name: &str| {
+            name.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        };
+        let nodes = self
+            .dag
+            .target_names()
+            .into_iter()
+            .filter(|name| is_plain(name) && !self.dag.get_node(name).is_some_and(|node| node.explicit));
+        let matrix_bases = self
+            .matrix_targets
+            .keys()
+            .filter(|name| {
+                is_plain(name)
+                    && !matrix::instance_slices(name, self.scope)
+                        .unwrap_or_default()
+                        .iter()
+                        .any(|slice| self.dag.get_node(slice).is_some_and(|node| node.explicit))
+            })
+            .cloned();
+        let matches: std::collections::BTreeSet<_> = nodes
+            .chain(matrix_bases)
+            .filter(|name| target_pattern_matches(pattern, name))
+            .collect();
+        if matches.is_empty() {
+            return Err(invalid(&crate::ast::Pos::default(), pattern, "matches no targets"));
+        }
+        Ok(matches.into_iter().collect())
+    }
+
     fn group_name(&self, group: &Group, args: &[Field], caller: &Scope) -> Result<String, LoadError> {
         let bound = bind(&group.name, &group.pos, &group.pos, &group.params, args, caller)?;
         Ok(instance_name(&group.name, &group.params, &bound.values))
@@ -218,7 +253,15 @@ impl Instantiator<'_> {
         stack.push(name.to_owned());
         let mut targets = Vec::new();
         for call in &group.members {
-            if self.groups.contains_key(&call.name) || self.dag.groups().contains_key(&call.name) {
+            if is_target_pattern(&call.name) {
+                for name in self.match_targets(&call.name)? {
+                    if self.matrix_targets.contains_key(&name) {
+                        targets.extend(matrix::instance_slices(&name, self.scope).unwrap_or_default());
+                    } else {
+                        targets.push(name);
+                    }
+                }
+            } else if self.groups.contains_key(&call.name) || self.dag.groups().contains_key(&call.name) {
                 if call.keys.is_some() {
                     return Err(invalid(&group.pos, &call.name, "a group cannot have matrix keys"));
                 }
@@ -562,12 +605,24 @@ impl Instantiator<'_> {
                     })
                     .collect::<Result<_, LoadError>>()?,
             ),
-            Expr::List(items) => Expr::List(
-                items
-                    .iter()
-                    .map(|item| self.materialize_expr(item, caller, stack))
-                    .collect::<Result<_, _>>()?,
-            ),
+            Expr::List(items) => {
+                let mut materialized = Vec::with_capacity(items.len());
+                for item in items {
+                    if let Expr::TargetPattern(pattern) = item {
+                        materialized.extend(self.match_targets(pattern)?.into_iter().map(Expr::TargetRef));
+                    } else {
+                        materialized.push(self.materialize_expr(item, caller, stack)?);
+                    }
+                }
+                Expr::List(materialized)
+            }
+            Expr::TargetPattern(pattern) => {
+                return Err(invalid(
+                    &crate::ast::Pos::default(),
+                    pattern,
+                    "a target wildcard can only be used as a list element",
+                ));
+            }
             Expr::Map(fields) => Expr::Map(
                 fields
                     .iter()
@@ -787,6 +842,47 @@ fn instance_args(params: &[Param], values: &[Value]) -> String {
         .map(|(param, value)| format!("{}={}", param.name, value.to_literal()))
         .collect();
     format!("({})", arguments.join(", "))
+}
+
+/// Whether a group member names a target pattern. Identifiers cannot
+/// contain `*`.
+pub(crate) fn is_target_pattern(name: &str) -> bool {
+    name.contains('*')
+}
+
+/// Whether target `name` matches `pattern`. A `*` matches any run of
+/// characters within one dotted segment, so `app.*` matches `app.server`
+/// but not `app.db.migrate`, and `lint-*` matches no module member.
+pub(crate) fn target_pattern_matches(pattern: &str, name: &str) -> bool {
+    let mut segments = name.split('.');
+    pattern.split('.').all(|pattern| {
+        segments
+            .next()
+            .is_some_and(|segment| wildcard_matches(pattern, segment))
+    }) && segments.next().is_none()
+}
+
+fn wildcard_matches(pattern: &str, text: &str) -> bool {
+    let (pattern, text) = (pattern.as_bytes(), text.as_bytes());
+    let (mut p, mut t) = (0, 0);
+    // The most recent `*` and the text position it currently extends to.
+    let mut star = None;
+    while t < text.len() {
+        if pattern.get(p) == Some(&b'*') {
+            star = Some((p, t));
+            p += 1;
+        } else if pattern.get(p) == Some(&text[t]) {
+            p += 1;
+            t += 1;
+        } else if let Some((star_p, star_t)) = star {
+            star = Some((star_p, star_t + 1));
+            p = star_p + 1;
+            t = star_t + 1;
+        } else {
+            return false;
+        }
+    }
+    pattern[p..].iter().all(|&c| c == b'*')
 }
 
 fn invalid(pos: &crate::ast::Pos, name: &str, message: &str) -> LoadError {

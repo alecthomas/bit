@@ -323,3 +323,24 @@ integration-test = exec.test {
       value: (list
         (reference
           (identifier))))))
+
+================================================================================
+target patterns in dependency list
+================================================================================
+package = exec {
+  depends_on = [lint-*, build, app.lint]
+}
+--------------------------------------------------------------------------------
+(source_file
+  (target
+    name: (identifier)
+    provider: (identifier)
+    (field_assignment
+      name: (identifier)
+      value: (list
+        (target_pattern)
+        (reference
+          (identifier))
+        (reference
+          (identifier)
+          (identifier))))))

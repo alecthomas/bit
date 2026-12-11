@@ -428,7 +428,7 @@ fn primary(input: &mut &str) -> ModalResult<Expr> {
         null_expr,
         list_expr,
         map_expr,
-        alt((group_expr, call_or_ref)),
+        alt((group_expr, target_pattern.map(Expr::TargetPattern), call_or_ref)),
     ))
     .context(StrContext::Label("expression"))
     .parse_next(input)
@@ -1345,6 +1345,13 @@ fn group_stmt(doc: Option<String>, known_types: &HashMap<String, Type>, input: &
 }
 
 fn group_member(input: &mut &str) -> ModalResult<GroupMember> {
+    if let Some(name) = opt(target_pattern).parse_next(input)? {
+        return Ok(GroupMember {
+            name,
+            keys: None,
+            args: Vec::new(),
+        });
+    }
     let name = dotted_ident.parse_next(input)?;
     let keys = opt(delimited(lex('['), separated(1.., matrix_ref_key, lex(',')), lex(']'))).parse_next(input)?;
     let args = opt(delimited(
@@ -1355,6 +1362,21 @@ fn group_member(input: &mut &str) -> ModalResult<GroupMember> {
     .parse_next(input)?
     .unwrap_or_default();
     Ok(GroupMember { name, keys, args })
+}
+
+/// A dotted target name with at least one `*` wildcard, such as `lint-*`
+/// or `app.*`. Each segment is an identifier in which `*` may stand for any
+/// run of identifier characters.
+fn target_pattern(input: &mut &str) -> ModalResult<String> {
+    lex(
+        take_while(1.., |c: char| ident_cont(c) || c == '.' || c == '*').verify(|s: &str| {
+            s.contains('*')
+                && s.split('.')
+                    .all(|segment| segment.starts_with(|c: char| ident_start(c) || c == '*'))
+        }),
+    )
+    .map(String::from)
+    .parse_next(input)
 }
 
 fn dotted_ident(input: &mut &str) -> ModalResult<String> {
@@ -2306,6 +2328,35 @@ server = exec {
             }
             _ => panic!("expected Group"),
         }
+    }
+
+    #[test]
+    fn parse_group_target_patterns() {
+        let result = parse("group lint = [lint-*, app.*, fmt]", "<test>").unwrap();
+        let Statement::Group(group) = &result.statements[0] else {
+            panic!("expected Group");
+        };
+        assert_eq!(
+            group.members.iter().map(|call| call.name.as_str()).collect::<Vec<_>>(),
+            vec!["lint-*", "app.*", "fmt"]
+        );
+    }
+
+    #[test]
+    fn parse_target_pattern_expression() {
+        assert_eq!(
+            parse_expr("[lint-*, build, *-check]", "<test>").unwrap(),
+            Expr::List(vec![
+                Expr::TargetPattern("lint-*".into()),
+                Expr::Ref(vec!["build".into()]),
+                Expr::TargetPattern("*-check".into()),
+            ])
+        );
+    }
+
+    #[test]
+    fn parse_target_pattern_rejects_arguments() {
+        assert!(parse("group lint = [lint-*(tag = \"x\")]", "<test>").is_err());
     }
 
     #[test]

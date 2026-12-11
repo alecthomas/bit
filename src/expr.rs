@@ -21,6 +21,8 @@ pub enum EvalError {
     NotAFunction { name: String, kind: SymbolKind },
     #[error("parameterized target call was not materialized: {0}")]
     UnmaterializedTargetCall(String),
+    #[error("target wildcard '{0}' cannot be used here; use it as a list element in a target field or group")]
+    UnexpandedTargetPattern(String),
     #[error("provider function '{name}' failed: {message}")]
     ProviderFunction { name: String, message: String },
     #[error("type error: {0}")]
@@ -158,6 +160,7 @@ fn eval_inner(expr: &Expr, scope: &Scope, mode: EvalMode) -> Result<Value, EvalE
         Expr::Map(fields) => eval_map(fields, scope, mode),
         Expr::Ref(parts) => eval_ref(parts, scope, mode),
         Expr::TargetRef(name) => Ok(Value::TargetRef(name.clone())),
+        Expr::TargetPattern(pattern) => Err(EvalError::UnexpandedTargetPattern(pattern.clone())),
         Expr::MatrixRef { name, keys, fields } => {
             let root = eval_matrix_ref_name_inner(name, keys, scope, mode)?;
             let mut parts = Vec::with_capacity(fields.len() + 1);
