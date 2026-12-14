@@ -2675,4 +2675,65 @@ group outer = [lint-*]
         assert_eq!(groups["all"].targets, vec!["inst.build", "inst.lint-a", "inst.lint-b"]);
         assert_eq!(groups["outer"].targets, vec!["lint-outer"]);
     }
+
+    #[test]
+    fn wildcards_instantiate_parameterized_targets_with_defaults() {
+        let input = r#"
+let arch = ["amd64", "arm64"]
+
+test-go(package : string = "./...", run : string = ".") = exec {
+  command = "go test #{package} -run=#{run}"
+}
+test-arch[arch](mode : string = "fast") = exec {
+  command = "test #{arch} #{mode}"
+}
+explicit test-slow(mode : string = "slow") = exec {
+  command = "test #{mode}"
+}
+test-unit = exec {
+  command = "test unit"
+}
+
+group test = [test-*]
+package = exec {
+  command = "package"
+  depends_on = [test-*]
+}
+"#;
+        let module = parser::parse(input, "<test>").unwrap();
+        let (dag, _scope) = load(&module, &Map::new(), &test_registry(), &EmptyStore, &[]).unwrap();
+        let expected = vec![
+            r#"test-arch["amd64"](mode="fast")"#,
+            r#"test-arch["arm64"](mode="fast")"#,
+            r#"test-go(package="./...", run=".")"#,
+            "test-unit",
+        ];
+        assert_eq!(dag.groups()["test"].targets, expected);
+        let mut deps = dag.deps("package");
+        deps.sort();
+        assert_eq!(deps, expected);
+        assert!(!dag.target_names().iter().any(|name| name.starts_with("test-slow")));
+    }
+
+    #[test]
+    fn wildcard_matching_target_with_required_parameter_errors() {
+        let input = r#"
+test-go(package : string) = exec {
+  command = "go test #{package}"
+}
+test-unit = exec {
+  command = "test unit"
+}
+
+group test = [test-*]
+"#;
+        let module = parser::parse(input, "<test>").unwrap();
+        let result = load(&module, &Map::new(), &test_registry(), &EmptyStore, &[]);
+        assert!(
+            matches!(&result, Err(LoadError::InvalidInvocation { name, message, .. })
+                if name == "test-*" && message.contains("'test-go'") && message.contains("'package' has no default")),
+            "{:?}",
+            result.err()
+        );
+    }
 }

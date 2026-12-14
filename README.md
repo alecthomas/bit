@@ -241,6 +241,7 @@ group default = [server, test]
 
 A `*` wildcard in a list of targets selects every matching non-`explicit`
 target, such as `group lint = [lint-*, fmt-*]` or `depends_on = [lint-*]`.
+A matched target with parameters runs with its defaults.
 
 Groups can also declare parameters and pass them explicitly to targets or
 other groups:

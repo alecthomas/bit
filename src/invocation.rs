@@ -169,11 +169,31 @@ impl Instantiator<'_> {
         }
     }
 
-    /// The non-`explicit` targets a bare name selects that match `pattern`, sorted.
+    /// The non-`explicit` targets matching `pattern`, parameterized ones instantiated with defaults.
     ///
     /// Must run after module and matrix expansion so every candidate exists,
     /// and before dependency wiring so expansions are wired like written names.
-    fn match_targets(&self, pattern: &str) -> Result<Vec<String>, LoadError> {
+    fn match_targets(&mut self, pattern: &str, stack: &mut Vec<String>) -> Result<Vec<String>, LoadError> {
+        let matches = self.pattern_candidates(pattern);
+        if matches.is_empty() {
+            return Err(invalid(&crate::ast::Pos::default(), pattern, "matches no targets"));
+        }
+        matches
+            .into_iter()
+            .map(
+                |name| match self.targets.get(&name).filter(|target| !target.params.is_empty()) {
+                    Some(target) => self.instantiate_with_defaults(&target.clone(), pattern, stack),
+                    None => Ok(name),
+                },
+            )
+            .collect()
+    }
+
+    /// The declared, non-`explicit` target names `pattern` matches, sorted.
+    ///
+    /// Requiring a plain name excludes instances such as `test(run=".")`, so a
+    /// pattern selects only the instance with default arguments.
+    fn pattern_candidates(&self, pattern: &str) -> std::collections::BTreeSet<String> {
         let is_plain = |name: &str| {
             name.chars()
                 .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
@@ -182,26 +202,51 @@ impl Instantiator<'_> {
             .dag
             .target_names()
             .into_iter()
-            .filter(|name| is_plain(name) && !self.dag.get_node(name).is_some_and(|node| node.explicit));
+            .filter(|name| !self.dag.get_node(name).is_some_and(|node| node.explicit));
         let matrix_bases = self
             .matrix_targets
             .keys()
             .filter(|name| {
-                is_plain(name)
-                    && !matrix::instance_slices(name, self.scope)
-                        .unwrap_or_default()
-                        .iter()
-                        .any(|slice| self.dag.get_node(slice).is_some_and(|node| node.explicit))
+                !matrix::instance_slices(name, self.scope)
+                    .unwrap_or_default()
+                    .iter()
+                    .any(|slice| self.dag.get_node(slice).is_some_and(|node| node.explicit))
             })
             .cloned();
-        let matches: std::collections::BTreeSet<_> = nodes
+        let parameterized = self
+            .targets
+            .values()
+            .filter(|target| !target.params.is_empty() && !target.explicit)
+            .map(|target| target.name.clone());
+        nodes
             .chain(matrix_bases)
-            .filter(|name| target_pattern_matches(pattern, name))
-            .collect();
-        if matches.is_empty() {
-            return Err(invalid(&crate::ast::Pos::default(), pattern, "matches no targets"));
+            .chain(parameterized)
+            .filter(|name| is_plain(name) && target_pattern_matches(pattern, name))
+            .collect()
+    }
+
+    /// Instantiate `target` with its defaults, as `bit <name>` would.
+    ///
+    /// A required parameter is an error, as when naming the target without
+    /// arguments, so a pattern never silently drops a target it matches.
+    fn instantiate_with_defaults(
+        &mut self,
+        target: &Target,
+        pattern: &str,
+        stack: &mut Vec<String>,
+    ) -> Result<String, LoadError> {
+        if let Some(param) = target.params.iter().find(|param| param.default.is_none()) {
+            return Err(invalid(
+                &target.pos,
+                pattern,
+                &format!(
+                    "matches '{}', whose parameter '{}' has no default; give it a default or mark the target explicit",
+                    target.name, param.name
+                ),
+            ));
         }
-        Ok(matches.into_iter().collect())
+        let module_scope = self.scope.clone();
+        self.instantiate_target(target, &[], &module_scope, None, stack)
     }
 
     fn group_name(&self, group: &Group, args: &[Field], caller: &Scope) -> Result<String, LoadError> {
@@ -254,7 +299,7 @@ impl Instantiator<'_> {
         let mut targets = Vec::new();
         for call in &group.members {
             if is_target_pattern(&call.name) {
-                for name in self.match_targets(&call.name)? {
+                for name in self.match_targets(&call.name, &mut Vec::new())? {
                     if self.matrix_targets.contains_key(&name) {
                         targets.extend(matrix::instance_slices(&name, self.scope).unwrap_or_default());
                     } else {
@@ -609,7 +654,7 @@ impl Instantiator<'_> {
                 let mut materialized = Vec::with_capacity(items.len());
                 for item in items {
                     if let Expr::TargetPattern(pattern) = item {
-                        materialized.extend(self.match_targets(pattern)?.into_iter().map(Expr::TargetRef));
+                        materialized.extend(self.match_targets(pattern, stack)?.into_iter().map(Expr::TargetRef));
                     } else {
                         materialized.push(self.materialize_expr(item, caller, stack)?);
                     }
